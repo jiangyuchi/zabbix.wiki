@@ -1,0 +1,357 @@
+=== PHP版本及安装 ===
+
+<mark>PHP的版本要求至少5.4.0</mark>
+
+查看系统中是否已经存在PHP
+
+<code>rpm -qa php</code>
+
+安装PHP
+
+<code>yum -y install php</code>
+
+
+
+如果yum源上的php版本过低, 比如要安装php5.6版本，可以通过以下方法：
+
+'''Centos 6'''
+
+<code>rpm -Uvh http://ftp.iij.ad.jp/pub/linux/fedora/epel/6/x86_64/epel-release-6-8.noarch.rpm</code>
+
+<code>rpm -Uvh http://rpms.famillecollet.com/enterprise/remi-release-6.rpm</code>
+
+'''Centos 7'''
+
+<code>yum install epel-release</code>
+
+<code>rpm -ivh http://rpms.famillecollet.com/enterprise/remi-release-7.rpm</code>
+
+然后安装PHP
+
+<code>yum install --enablerepo=remi --enablerepo=remi-php56 php php-opcache php-devel php-mbstring php-mcrypt php-mysqlnd php-phpunit-PHPUnit php-pecl-xdebug php-pecl-xhprof</code>
+
+
+
+===安装Zabbix ===
+
+https://www.zabbix.com/download
+
+操作系统版本：CentOS 6，此处选择Zabbix 版本3.4
+
+'''a.使用MySQL数据库安装存储库'''
+
+<code>rpm -i http://repo.zabbix.com/zabbix/3.4/rhel/6/x86_64/zabbix-release-3.4-1.el6.noarch.rpm</code>
+
+'''b.安装 Zabbix server, frontend, agent'''
+
+<code>yum install zabbix-server-mysql zabbix-web-mysql zabbix-agent</code>
+
+'''c.创建初始数据库'''
+
+<code>mysql -uroot -p</code>
+
+<code><mark>password</mark></code>
+
+<code>mysql> create database zabbix character set utf8 collate utf8_bin;</code>
+
+<code>mysql> grant all privileges on zabbix.* to <mark>用户名</mark>@<mark>IP地址</mark> identified by '<mark>password</mark>';</code>
+
+<code>mysql> quit</code>
+
+'''导入初始schema和数据'''
+
+<code>zcat /usr/share/doc/zabbix-server-mysql*/create.sql.gz | mysql -u<mark>username</mark>  -p zabbix</code>
+
+'''为Zabbix服务器配置数据库'''
+
+编辑文件 /etc/zabbix/zabbix_server.conf
+
+DBPassword=<mark>password</mark>
+
+'''配置PHP'''
+
+编辑文件 /etc/httpd/conf.d/zabbix.conf，如果没有找到指定文件，复制/usr/share/doc/zabbix-web-3.4.9/httpd22-example.conf 到 /etc/httpd/conf.d目录下，并重命名为zabbix.conf
+
+取消 php_value date.timezone Europe/Riga 的注释，并修改为php_value date.timezone Asia/Shanghai
+
+'''启动zabbix server'''
+
+<code>service zabbix-server start</code>
+
+<code>service httpd start</code>
+
+设置为开机自启
+
+<code>chkconfig zabbix-server on</code>
+
+<code>chkconfig httpd on</code>
+
+
+
+=== zabbix的web安装===
+
+在浏览器输入http://<mark>ip地址</mark>/zabbix,可以看到zabbix的安装页面
+
+点击下一步，页面上提示了安装环境是否满足要求。如果不满足，则需要安装相应组件
+
+比如PHP缺少gd和bcmath：
+
+<code>yum --enablerepo=remi-php56 install php-gd php-bcmath</code>
+
+当页面上没有红色提醒时，点击下一步。
+
+填写ip地址，数据库端口，名称，用户名和密码。
+
+然后一直点下一步，最后点完成，跳转到登陆界面。
+
+账号Admin,密码zabbix。
+
+
+
+=== zabbix配置===
+
+====zabbix-agent配置====
+
+之前的zabbix安装已经在服务端安装了zabbix-agent。如果想要监控其他服务器，只需在需要被安装zabbix-agent。
+
+<code> rpm -i http://repo.zabbix.com/zabbix/3.4/rhel/6/x86_64/zabbix-release-3.4-1.el6.noarch.rpm</code>
+
+<code>yum install zabbix-agent</code>
+
+'''编辑/etc/zabbix/zabbix_agentd.conf'''
+
+Server=<mark>服务端ip</mark> 多个ip用逗号分开
+
+ServerActive=<mark>服务端ip</mark>多个ip用逗号分开
+
+Hostname=<mark>agent端的主机名</mark>
+
+打开agent端10050端口，启动zabbix-agent服务,并设为开机启动
+
+
+
+====在zabbix中添加主机====
+
+回到zabbix登录后的界面（http://服务端ip/zabbix/zabbix.php?action=dashboard.view）
+
+点击右上角的人物头像进入用户编辑界面，可以将语音设置为中文
+
+点击配置->主机->创建主机
+
+填写主机名称(<mark>agent端主机名</mark>)
+
+选择群组或新建群组
+
+填写agent端ip，然后点击最下面添加。
+
+
+
+====在zabbix中添加监控项====
+
+在 '''配置'''->'''主机''' 页面，点击'''监控项'''->'''创建监控项'''
+
+填写这个监控项的名称。
+
+点击键值后面的选择按钮，选择一个键值，每个键值后面有简单的介绍。
+
+https://www.zabbix.com/documentation/3.4/manual/config/items/itemtypes/zabbix_agent
+
+打开上面的网址，查询对应“键“的名称，从在线帮助手册中可以看到，这个键的描述，返回值，参数的含义与值，以及示例等信息。
+
+填写新的应用集名称或选择已有的应用集。
+
+点击最下面的添加按钮。
+
+此时页面列出已添加的监控项的信息，并显示刚添加的监控项为已启用状态。
+
+回到 '''配置'''->'''主机''' 界面，此时主机后面的可用性中的ZBX图标由灰色变为绿色，则表示添加成功。
+
+点击 '''监测中'''->'''最新数据'''。输入查询条件，点击图形就可以看到监控项的数据信息。
+
+
+
+====创建触发器====
+
+在 '''配置'''->'''主机''' 页面，点击 '''触发器'''->''' 创建触发器'''
+
+填写这个触发器的名称，选择严重性。
+
+点击表达式后面的添加按钮。
+
+在弹窗的窗口选择监控项，功能。
+
+例如：功能那里选择 '''最新的T值>N'''
+
+选择计数，'''最后一个''' 输入2，'''N'''输入15。则表示最近的第5次监测值大于15时触发。
+
+选择时间，'''间隔'''输入60，'''N'''输入15。则表示最近的一分钟内监测值大于15时触发。
+
+填写完毕后，点击插入，弹窗关闭。点击最下面添加按钮完成触发器的创建。
+
+
+
+====定义报警媒介====
+
+点击 '''管理''' -> '''报警媒介类型''' -> '''创建媒体类型'''
+
+在类型出选择 '''脚本'''
+
+填写名称，比如MailScript。脚本名称，比如mail.sh。
+
+点击脚本参数处的 '''添加'''，共添加3个参数
+
+<mark>{ALERT.SENDTO}</mark>
+
+<mark>{ALERT.SUBJECT}</mark>
+
+<mark>{ALERT.MESSAGE}</mark>
+
+最后点击添加。
+
+点击 '''管理''' -> '''用户'''，然后点击用户名 -> '''报警媒介''' -> '''添加'''
+
+类型选择刚才创建的MailScript，填写收件人邮箱，点击添加。
+
+最后点击更新按钮。
+
+在/user/lib/zabbix/alertscripts目录下面创建脚本mail.sh，脚本内容如下。
+
+<source lang="">#!/bin/bash
+
+to=$1
+
+subject=$2
+
+context=$3
+
+#url=$4
+
+echo -e "$context" | mail -s "$subject"  "$to"
+
+</source>
+
+修改mail.sh的权限
+
+<code>chmod -R  777 mail.sh</code>
+
+编辑/etc/mail.rc配置文件
+
+set from=system@guideq.cn
+
+set smtp=smtp.exmail.qq.com
+
+set smtp-auth-user=system@guideq.cn
+
+set smtp-auth-password=fKputti2Ea2jpeW6
+
+set smtp-auth=login
+
+如果服务器上没安装sendmail，则没有这个文件。
+
+<code>yum -y install sendmail</code>
+
+<code>/etc/init.d/sendmial start</code>
+
+<code>chkconfig sendmail on</code>
+
+<code>yum -y install mailx</code>
+
+
+
+====创建动作====
+
+点击 '''配置''' -> '''动作''' -> '''创建动作'''
+
+填写动作名称，选择新的触发条件为'''触发器'''，'''='''，点击选择，选则相应触发器。
+
+点击 '''操作''' -> '''新的''' ，选择发送到用户群组或发送到用户。
+
+'''仅送到''' 选择之前定义的MailScript
+
+先点击下面字比较小的添加，再点击最下面比较大的添加。
+
+动作创建完成。
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
